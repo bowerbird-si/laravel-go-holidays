@@ -253,4 +253,37 @@ func TestServiceMethods(t *testing.T) {
 	if prev, err := svc.PrevWorkingDay(time.Date(2026, time.July, 22, 0, 0, 0, 0, time.UTC), 1); err != nil || prev.Format("2006-01-02") != "2026-07-20" {
 		t.Errorf("PrevWorkingDay = (%v, %v), want 2026-07-20", prev, err)
 	}
+
+	// Custom provider that fails in 2026 but succeeds in 2027 must resolve cleanly via ForCountry.
+	if err := holidays.RegisterProvider(holidays.ProviderDefinition{
+		ID:       "ZZ-2027",
+		Name:     "Year2027Only",
+		Timezone: "UTC",
+		Init: func(p *holidays.Provider) error {
+			if p.Year() != 2027 {
+				return errors.New("only supported in 2027")
+			}
+			h, err := holidays.NewYearsDay(p.Year(), p.Timezone(), p.Locale())
+			if err != nil {
+				return err
+			}
+			p.AddHoliday(h)
+			return nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { holidays.UnregisterProvider("Year2027Only") })
+
+	p2027, err := svc.ForCountry("ZZ-2027", 2027)
+	if err != nil || p2027.Count() != 1 {
+		t.Errorf("ForCountry(ZZ-2027, 2027) = (%v, %v), want 1 holiday", p2027, err)
+	}
+
+	// FuncMap(nil) must return descriptive errors rather than panicking.
+	nilTpl := template.Must(template.New("nil").Funcs(laravelholidays.FuncMap(nil)).Parse(`{{is_holiday "2026-07-21"}}`))
+	var buf bytes.Buffer
+	if err := nilTpl.Execute(&buf, nil); err == nil || !strings.Contains(err.Error(), "service is nil") {
+		t.Errorf("FuncMap(nil) template execute = %v, want service is nil error", err)
+	}
 }

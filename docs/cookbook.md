@@ -4,7 +4,7 @@ End-to-end recipes for common holiday and working-day tasks in Go services and L
 
 ## 1. Belgian multilingual holiday list
 
-**Goal:** Render Belgium's 10 official and 2 observance holidays in Dutch, French, and German.
+**Goal:** Render Belgium's 10 official holidays in Dutch, French, and German (filtering out the 2 observance holidays).
 
 ```go
 be, err := holidays.CreateByISO3166_2("BE", 2026, holidays.WithLocale("nl_BE"))

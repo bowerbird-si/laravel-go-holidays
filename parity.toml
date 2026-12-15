@@ -130,11 +130,12 @@ tests = [
 
 [[ability]]
 id = "holiday.properties"
-upstream = "Holiday::getKey(), getType(), __toString() (Y-m-d), blank-key validation"
+upstream = "Holiday::getKey(), getType(), __toString() (Y-m-d), jsonSerialize(), blank-key validation"
 status = "covered"
 core = true
 tests = [
   "core_test.go::TestHolidayAndSubstituteHoliday",
+  "audit_test.go::TestAuditHolidayJSONParity",
   "testdata/conformance/factory.json#factory-err-holiday-blank-key",
 ]
 

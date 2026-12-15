@@ -106,7 +106,8 @@ func (c *Config) readFrom(env *config.Env) {
 
 // resolveProviderName accepts either a provider name (e.g. "Belgium",
 // "Germany/Bavaria", "Czechia") or an ISO 3166-2 code (e.g. "BE", "DE-BY") and
-// returns a canonical provider name recognized by holidays.Create.
+// returns a canonical provider name recognized by holidays.Create without
+// instantiating a calendar.
 func resolveProviderName(countryOrISO string) (string, error) {
 	key := strings.TrimSpace(countryOrISO)
 	if key == "" {
@@ -116,11 +117,8 @@ func resolveProviderName(countryOrISO string) (string, error) {
 			Message: "provider name or ISO 3166-2 code must not be empty",
 		}
 	}
-	if p, err := holidays.Create(key, 2026); err == nil {
-		return p.Name(), nil
-	}
-	if p, err := holidays.CreateByISO3166_2(key, 2026); err == nil {
-		return p.Name(), nil
+	if name, ok := holidays.ResolveProviderName(key); ok {
+		return name, nil
 	}
 	return "", &holidays.Error{
 		Kind:    holidays.ErrProviderNotFound,

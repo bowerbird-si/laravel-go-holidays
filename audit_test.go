@@ -1,7 +1,9 @@
 package holidays_test
 
 import (
+	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -130,7 +132,116 @@ func TestAuditSubstituteDayRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := br1985.Holiday("allSoulsDay"); h == nil || h.String() != "1985-11-02" {
-		t.Errorf("Brazil 1985 allSoulsDay = %v, want 1985-11-02", h)
+	if h := br1985.Holiday("allSoulsDay"); h == nil || h.Date().Format("2006-01-02 15:04:05 -07:00") != "1985-11-02 01:00:00 -02:00" {
+		t.Errorf("Brazil 1985 allSoulsDay = %v, want 1985-11-02 01:00:00 -02:00", h)
+	}
+
+	// Canada/Yukon 1900: America/Whitehorse 12-second LMT shift on 1900-08-20
+	yt1900, err := holidays.Create("Canada/Yukon", 1900)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := yt1900.Holiday("discoveryDay"); h == nil || h.Date().Format("2006-01-02 15:04:05 -07:00") != "1900-08-20 00:00:12 -09:00" {
+		t.Errorf("Canada/Yukon 1900 discoveryDay = %v, want 1900-08-20 00:00:12 -09:00", h)
+	}
+}
+
+func TestAuditWorkingDayDSTAndDateLineGaps(t *testing.T) {
+	fortaleza, err := time.LoadLocation("America/Fortaleza")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextBR, err := holidays.NextWorkingDay("Brazil", time.Date(1985, time.November, 1, 0, 0, 0, 0, fortaleza), 1)
+	if err != nil {
+		t.Fatalf("NextWorkingDay Brazil 1985-11-01: %v", err)
+	}
+	if got := nextBR.Format("2006-01-02 15:04:05 -07:00"); got != "1985-11-04 01:00:00 -02:00" {
+		t.Errorf("NextWorkingDay Brazil 1985-11-01 = %s, want 1985-11-04 01:00:00 -02:00", got)
+	}
+
+	prevBR, err := holidays.PrevWorkingDay("Brazil", time.Date(1985, time.November, 3, 0, 0, 0, 0, fortaleza), 1)
+	if err != nil {
+		t.Fatalf("PrevWorkingDay Brazil 1985-11-03: %v", err)
+	}
+	if got := prevBR.Format("2006-01-02 15:04:05 -07:00"); got != "1985-11-01 01:00:00 -03:00" {
+		t.Errorf("PrevWorkingDay Brazil 1985-11-03 = %s, want 1985-11-01 01:00:00 -03:00", got)
+	}
+
+	apia, err := time.LoadLocation("Pacific/Apia")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextApia, err := holidays.NextWorkingDay("Belgium", time.Date(2011, time.December, 29, 0, 0, 0, 0, apia), 1)
+	if err != nil {
+		t.Fatalf("NextWorkingDay Pacific/Apia 2011-12-29: %v", err)
+	}
+	if got := nextApia.Format("2006-01-02 15:04:05 -07:00"); got != "2012-01-02 00:00:00 +14:00" {
+		t.Errorf("NextWorkingDay Pacific/Apia 2011-12-29 = %s, want 2012-01-02 00:00:00 +14:00", got)
+	}
+}
+
+func TestAuditConcurrentReadsAndReadOnlyGlobalTranslations(t *testing.T) {
+	// GlobalTranslations must not be type-assertable to mutable *Translations.
+	if _, mutable := holidays.GlobalTranslations().(*holidays.Translations); mutable {
+		t.Fatal("GlobalTranslations() must not expose mutable *Translations")
+	}
+
+	// Default locale must be en_US (Christmas vs Christmas Day in en)
+	be, err := holidays.Create("Belgium", 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if be.Locale() != holidays.DefaultLocale {
+		t.Fatalf("default locale = %q, want %q", be.Locale(), holidays.DefaultLocale)
+	}
+	if got := be.Holiday("christmasDay").DisplayName(); got != "Christmas" {
+		t.Errorf("default en_US christmasDay = %q, want Christmas", got)
+	}
+
+	// Translations.AddTranslation must persist and return the added value
+	tr := holidays.NewTranslations(nil)
+	if err := tr.AddTranslation("customKey", "en_US", "Custom Name"); err != nil {
+		t.Fatalf("AddTranslation: %v", err)
+	}
+	if v, ok := tr.Translation("customKey", "en_US"); !ok || v != "Custom Name" {
+		t.Errorf("Translation = (%q, %v), want (Custom Name, true)", v, ok)
+	}
+	if all := tr.Translations("customKey"); all["en_US"] != "Custom Name" {
+		t.Errorf("Translations = %v, want Custom Name", all)
+	}
+
+	// Concurrent reads on a fresh provider must be race-free
+	p, err := holidays.Create("USA", 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			_ = p.Holidays()
+			_ = p.Count()
+			_ = p.HolidayNames()
+			_ = p.HolidayDates()
+			_ = p.IsHoliday(time.Date(2026, 7, 4, 0, 0, 0, 0, time.UTC))
+			for range p.All() {
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestAuditHolidayJSONParity(t *testing.T) {
+	fixed := time.FixedZone("", 2*3600)
+	h, err := holidays.NewHoliday("x", nil, time.Date(2026, time.January, 1, 12, 0, 0, 0, fixed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"shortName":"x","translations":[],"date":"2026-01-01 00:00:00.000000","timezone_type":1,"timezone":"+02:00"}`
+	if string(raw) != want {
+		t.Errorf("MarshalJSON:\n got: %s\nwant: %s", string(raw), want)
 	}
 }

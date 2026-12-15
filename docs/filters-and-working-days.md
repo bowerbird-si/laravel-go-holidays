@@ -61,6 +61,6 @@ next, err := holidays.NextWorkingDay("Belgium", time.Date(2026, time.July, 20, 0
 prev, err := holidays.PrevWorkingDay("USA", time.Date(2026, time.July, 6, 0, 0, 0, 0, time.UTC), 1)
 ```
 
-- Calendar arithmetic uses `AddDate(0, 0, ±1)` so DST spring-forward and fall-back transitions never drift the wall date.
+- Calendar stepping advances civil dates day by day and normalizes nonexistent local wall times forward by the timezone offset delta (matching PHP's `DateInterval('P1D')`, including midnight DST gaps and skipped calendar days such as `Pacific/Apia` on `2011-12-30`).
 - Passing `workingDays <= 0` returns `startDate` unchanged, matching PHP's `while ($workingDays > 0)` loop.
 - Stepping past `9999-12-31` or before `1000-01-01` returns `holidays.ErrInvalidYear`.

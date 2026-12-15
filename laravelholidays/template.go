@@ -83,6 +83,9 @@ func FuncMap(svc *Service) template.FuncMap {
 			return p.Holidays(), nil
 		},
 		"next_working_day": func(value any, days ...int) (time.Time, error) {
+			if svc == nil {
+				return time.Time{}, fmt.Errorf("laravelholidays: service is nil")
+			}
 			d, err := templateDate(value)
 			if err != nil {
 				return time.Time{}, err
@@ -94,6 +97,9 @@ func FuncMap(svc *Service) template.FuncMap {
 			return svc.NextWorkingDay(d, n)
 		},
 		"prev_working_day": func(value any, days ...int) (time.Time, error) {
+			if svc == nil {
+				return time.Time{}, fmt.Errorf("laravelholidays: service is nil")
+			}
 			d, err := templateDate(value)
 			if err != nil {
 				return time.Time{}, err
@@ -112,6 +118,9 @@ func (s *Service) viewFuncs(_ context.Context) template.FuncMap {
 }
 
 func providerForTemplate(svc *Service, year int, country []string) (*holidays.Provider, error) {
+	if svc == nil {
+		return nil, fmt.Errorf("laravelholidays: service is nil")
+	}
 	if len(country) > 1 {
 		return nil, fmt.Errorf("laravelholidays: template helper accepts at most one country override")
 	}

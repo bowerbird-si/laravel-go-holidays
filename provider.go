@@ -181,6 +181,30 @@ func WeekendData() map[string][]time.Weekday {
 	return out
 }
 
+// ResolveProviderName resolves a provider name (such as "Belgium",
+// "Germany/Bavaria", "Germany\\Bavaria", "Czechia") or ISO 3166-2 code (such as
+// "BE", "DE-BY", "US-NYSE") to its canonical provider name without instantiating
+// a calendar.
+func ResolveProviderName(nameOrISO string) (string, bool) {
+	if def, ok := lookupDefinition(nameOrISO); ok {
+		return def.Name, true
+	}
+	code := strings.TrimSpace(nameOrISO)
+	if name, ok := isoProviderMap[code]; ok {
+		if def, ok := lookupDefinition(name); ok {
+			return def.Name, true
+		}
+	}
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+	for _, def := range customRegistry {
+		if def.ID != "" && def.ID == code {
+			return def.Name, true
+		}
+	}
+	return "", false
+}
+
 // Providers returns a map of ISO 3166-2 region codes to provider names.
 //
 // PHP equivalent: Yasumi::getProviders.
@@ -286,24 +310,7 @@ func CreateByISO3166_2ForCurrentYear(isoCode string, opts ...Option) (*Provider,
 //
 // PHP equivalent: Yasumi::nextWorkingDay($class, $startDate, $workingDays).
 func NextWorkingDay(provider string, startDate time.Time, workingDays int, opts ...Option) (time.Time, error) {
-	date := startDate
-	var p *Provider
-	remaining := workingDays
-
-	for remaining > 0 {
-		date = date.AddDate(0, 0, 1)
-		if p == nil || p.Year() != date.Year() {
-			var err error
-			p, err = Create(provider, date.Year(), opts...)
-			if err != nil {
-				return time.Time{}, err
-			}
-		}
-		if p.IsWorkingDay(date) {
-			remaining--
-		}
-	}
-	return date, nil
+	return stepWorkingDays(provider, startDate, workingDays, 1, opts...)
 }
 
 // PrevWorkingDay steps startDate backward by workingDays working days according
@@ -312,12 +319,20 @@ func NextWorkingDay(provider string, startDate time.Time, workingDays int, opts 
 //
 // PHP equivalent: Yasumi::prevWorkingDay($class, $startDate, $workingDays).
 func PrevWorkingDay(provider string, startDate time.Time, workingDays int, opts ...Option) (time.Time, error) {
+	return stepWorkingDays(provider, startDate, workingDays, -1, opts...)
+}
+
+func stepWorkingDays(provider string, startDate time.Time, workingDays int, step int, opts ...Option) (time.Time, error) {
 	date := startDate
 	var p *Provider
 	remaining := workingDays
 
 	for remaining > 0 {
-		date = date.AddDate(0, 0, -1)
+		date = wallTimeIn(
+			date.Year(), date.Month(), date.Day()+step,
+			date.Hour(), date.Minute(), date.Second(), date.Nanosecond(),
+			date.Location(),
+		)
 		if p == nil || p.Year() != date.Year() {
 			var err error
 			p, err = Create(provider, date.Year(), opts...)
@@ -333,6 +348,7 @@ func PrevWorkingDay(provider string, startDate time.Time, workingDays int, opts 
 }
 
 // Provider holds the holidays of a country or sub-region for a single year.
+// Read methods are safe for concurrent use by multiple goroutines.
 //
 // PHP equivalent: Yasumi\Provider\AbstractProvider / Yasumi\ProviderInterface.
 type Provider struct {
@@ -345,11 +361,10 @@ type Provider struct {
 	globalTranslations TranslationsProvider
 	addHook            func(p *Provider, h *Holiday) error
 
+	mu            sync.RWMutex
 	holidaysByKey map[string]*Holiday
 	holidayOrder  []*Holiday
-	needSorting   bool
 	holidayCount  int
-	countValid    bool
 }
 
 // ID returns the provider's ISO 3166-2 identifier (for example "BE" or "US-NYSE").
@@ -393,6 +408,9 @@ func (p *Provider) addHolidayRaw(holiday *Holiday) {
 	if p.globalTranslations != nil {
 		holiday.MergeGlobalTranslations(p.globalTranslations)
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
 	key := holiday.Key()
 	if _, exists := p.holidaysByKey[key]; exists {
 		for i, existing := range p.holidayOrder {
@@ -405,8 +423,10 @@ func (p *Provider) addHolidayRaw(holiday *Holiday) {
 		p.holidayOrder = append(p.holidayOrder, holiday)
 	}
 	p.holidaysByKey[key] = holiday
-	p.needSorting = true
-	p.countValid = false
+	slices.SortStableFunc(p.holidayOrder, func(a, b *Holiday) int {
+		return a.Date().Compare(b.Date())
+	})
+	p.holidayCount = countUniqueHolidays(p.holidayOrder)
 }
 
 // AddSubstituteHoliday adds a [*SubstituteHoliday] to the provider.
@@ -425,6 +445,9 @@ func (p *Provider) RemoveHoliday(key string) error {
 	if key == "" {
 		return newError(ErrInvalidArgument, "RemoveHoliday", "holiday key can not be blank")
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
 	if _, exists := p.holidaysByKey[key]; exists {
 		delete(p.holidaysByKey, key)
 		for i, h := range p.holidayOrder {
@@ -433,19 +456,9 @@ func (p *Provider) RemoveHoliday(key string) error {
 				break
 			}
 		}
-		p.countValid = false
+		p.holidayCount = countUniqueHolidays(p.holidayOrder)
 	}
 	return nil
-}
-
-func (p *Provider) ensureSorted() {
-	if !p.needSorting {
-		return
-	}
-	slices.SortStableFunc(p.holidayOrder, func(a, b *Holiday) int {
-		return a.Date().Compare(b.Date())
-	})
-	p.needSorting = false
 }
 
 // Holidays returns all holidays defined by this provider in chronological order.
@@ -455,7 +468,8 @@ func (p *Provider) Holidays() []*Holiday {
 	if p == nil {
 		return nil
 	}
-	p.ensureSorted()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return slices.Clone(p.holidayOrder)
 }
 
@@ -466,6 +480,8 @@ func (p *Provider) Holiday(key string) *Holiday {
 	if p == nil || key == "" {
 		return nil
 	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.holidaysByKey[key]
 }
 
@@ -476,7 +492,8 @@ func (p *Provider) HolidayNames() []string {
 	if p == nil {
 		return nil
 	}
-	p.ensureSorted()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	out := make([]string, len(p.holidayOrder))
 	for i, h := range p.holidayOrder {
 		out[i] = h.Key()
@@ -491,7 +508,8 @@ func (p *Provider) HolidayDates() map[string]string {
 	if p == nil {
 		return nil
 	}
-	p.ensureSorted()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	out := make(map[string]string, len(p.holidayOrder))
 	for _, h := range p.holidayOrder {
 		out[h.Key()] = h.String()
@@ -507,12 +525,8 @@ func (p *Provider) Count() int {
 	if p == nil {
 		return 0
 	}
-	if p.countValid {
-		return p.holidayCount
-	}
-	p.ensureSorted()
-	p.holidayCount = countUniqueHolidays(p.holidayOrder)
-	p.countValid = true
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	return p.holidayCount
 }
 
@@ -524,8 +538,8 @@ func (p *Provider) All() iter.Seq2[string, *Holiday] {
 		if p == nil {
 			return
 		}
-		p.ensureSorted()
-		for _, h := range p.holidayOrder {
+		snapshot := p.Holidays()
+		for _, h := range snapshot {
 			if !yield(h.Key(), h) {
 				return
 			}
@@ -542,6 +556,8 @@ func (p *Provider) IsHoliday(date time.Time) bool {
 		return false
 	}
 	target := date.Format("2006-01-02")
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	for _, h := range p.holidayOrder {
 		if h.String() == target {
 			return true

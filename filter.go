@@ -1,3 +1,7 @@
+// Provenance: holiday filters ported from azuyalabs/yasumi 2.13.0
+// (commit d2fa2136388e068b9501fb0a55ffcb11293af468), MIT License.
+// Upstream files: src/Yasumi/Filters/*.php.
+
 package holidays
 
 import (

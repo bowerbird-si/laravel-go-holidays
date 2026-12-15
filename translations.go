@@ -1,3 +1,7 @@
+// Provenance: translation store and bundled locale lookup ported from
+// azuyalabs/yasumi 2.13.0 (commit d2fa2136388e068b9501fb0a55ffcb11293af468), MIT License.
+// Upstream files: src/Yasumi/Translations.php, src/Yasumi/TranslationsInterface.php.
+
 package holidays
 
 import (
@@ -45,12 +49,25 @@ func NewTranslations(availableLocales []string) *Translations {
 	}
 }
 
+type readOnlyTranslations struct {
+	inner *Translations
+}
+
+func (r readOnlyTranslations) Translation(key, locale string) (string, bool) {
+	return r.inner.Translation(key, locale)
+}
+
+func (r readOnlyTranslations) Translations(key string) map[string]string {
+	return r.inner.Translations(key)
+}
+
 var (
 	globalTranslationsOnce sync.Once
-	globalTranslationsInst *Translations
+	globalTranslationsInst TranslationsProvider
 )
 
-// GlobalTranslations returns a read-only view of the bundled Yasumi translations.
+// GlobalTranslations returns an immutable read-only view of the bundled Yasumi
+// translations.
 //
 // PHP equivalent: Yasumi's global translations loaded from src/Yasumi/data/translations.
 func GlobalTranslations() TranslationsProvider {
@@ -61,7 +78,7 @@ func GlobalTranslations() TranslationsProvider {
 			maps.Copy(cp, v)
 			t.data[k] = cp
 		}
-		globalTranslationsInst = t
+		globalTranslationsInst = readOnlyTranslations{inner: t}
 	})
 	return globalTranslationsInst
 }

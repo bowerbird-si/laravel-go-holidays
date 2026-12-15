@@ -90,7 +90,7 @@ Use `github.com/bowerbird-si/laravel-go-holidays` directly for the stdlib-only c
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-28 tests · 268 PHP fixtures (counted by `kit readme`)
+31 tests · 268 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

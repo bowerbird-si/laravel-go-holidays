@@ -1,7 +1,13 @@
+// Provenance: Holiday and SubstituteHoliday types and locale fallback resolution
+// ported from azuyalabs/yasumi 2.13.0
+// (commit d2fa2136388e068b9501fb0a55ffcb11293af468), MIT License.
+// Upstream files: src/Yasumi/Holiday.php, src/Yasumi/SubstituteHoliday.php.
+
 package holidays
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -398,12 +404,44 @@ func splitNonEmpty(s string, sep byte) []string {
 
 type holidayJSON struct {
 	ShortName                     string            `json:"shortName"`
-	Translations                  map[string]string `json:"translations"`
+	Translations                  any               `json:"translations"`
 	Date                          string            `json:"date"`
 	TimezoneType                  int               `json:"timezone_type"`
 	Timezone                      string            `json:"timezone"`
 	SubstitutedHoliday            *Holiday          `json:"substitutedHoliday,omitempty"`
 	SubstituteHolidayTranslations map[string]string `json:"substituteHolidayTranslations,omitempty"`
+}
+
+func formatPHPTimezone(d time.Time) (int, string) {
+	loc := d.Location()
+	if loc == nil {
+		return 3, "UTC"
+	}
+	name := loc.String()
+	// Named IANA zones (e.g. "Europe/Brussels", "UTC") use timezone_type 3.
+	// Fixed numeric offsets (empty name, "FixedZone", or ±HH:MM) use timezone_type 1.
+	if name == "" || isFixedOffsetName(name) {
+		_, off := d.Zone()
+		sign := "+"
+		if off < 0 {
+			sign = "-"
+			off = -off
+		}
+		hours := off / 3600
+		mins := (off % 3600) / 60
+		return 1, fmt.Sprintf("%s%02d:%02d", sign, hours, mins)
+	}
+	return 3, name
+}
+
+func isFixedOffsetName(name string) bool {
+	if len(name) < 2 {
+		return false
+	}
+	if name[0] == '+' || name[0] == '-' {
+		return true
+	}
+	return strings.HasPrefix(name, "UTC+") || strings.HasPrefix(name, "UTC-")
 }
 
 // MarshalJSON encodes the holiday to JSON using the same field structure as
@@ -414,19 +452,18 @@ func (h *Holiday) MarshalJSON() ([]byte, error) {
 	if h == nil {
 		return []byte("null"), nil
 	}
-	tr := h.translations
-	if tr == nil {
-		tr = map[string]string{}
+	var tr any
+	if len(h.translations) == 0 {
+		tr = []string{}
+	} else {
+		tr = h.translations
 	}
-	tz := "UTC"
-	if loc := h.date.Location(); loc != nil && loc.String() != "" {
-		tz = loc.String()
-	}
+	tzType, tz := formatPHPTimezone(h.date)
 	payload := holidayJSON{
 		ShortName:                     h.key,
 		Translations:                  tr,
 		Date:                          h.date.Format("2006-01-02 15:04:05.000000"),
-		TimezoneType:                  3,
+		TimezoneType:                  tzType,
 		Timezone:                      tz,
 		SubstitutedHoliday:            h.substituted,
 		SubstituteHolidayTranslations: h.substituteTranslations,

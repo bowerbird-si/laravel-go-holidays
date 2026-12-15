@@ -29,25 +29,34 @@ func loadLocation(tz string) (*time.Location, error) {
 	return loc, nil
 }
 
-// midnightIn constructs a midnight time on (year, month, day) in loc. When
-// 00:00:00 does not exist in loc because of a midnight DST spring-forward gap
-// (for example 1985-11-02 in America/Fortaleza), Go's time.Date resolves
-// backward to 23:00 of the previous day; we step forward by one hour at a time
-// until the calendar date matches, matching PHP's DateTime normalization.
-func midnightIn(year int, month time.Month, day int, loc *time.Location) time.Time {
+// wallTimeIn constructs a local wall time (year, month, day, hour, min, sec,
+// nsec) in loc. When the wall time falls inside a forward timezone offset jump
+// (such as a midnight DST spring-forward in America/Fortaleza 1985-11-02, an
+// LMT shift in America/Whitehorse 1900-08-20, or the skipped calendar day in
+// Pacific/Apia 2011-12-30), Go's time.Date resolves backward into the
+// pre-transition offset; we move forward by the exact offset delta
+// (UTC(wall) - offBefore), matching PHP's DateTime normalization to the second.
+func wallTimeIn(year int, month time.Month, day, hour, min, sec, nsec int, loc *time.Location) time.Time {
 	if loc == nil {
 		loc = time.UTC
 	}
-	// First normalize arbitrary month/day offsets (such as day+offset or day=0)
-	// in pure civil calendar math using UTC so DST gaps never distort date arithmetic.
+	// First normalize arbitrary calendar overflow/underflow in pure civil math.
 	civil := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 	cy, cm, cd := civil.Year(), civil.Month(), civil.Day()
 
-	t := time.Date(cy, cm, cd, 0, 0, 0, 0, loc)
-	for h := 1; h <= 3 && (t.Year() != cy || t.Month() != cm || t.Day() != cd); h++ {
-		t = time.Date(cy, cm, cd, h, 0, 0, 0, loc)
+	t := time.Date(cy, cm, cd, hour, min, sec, nsec, loc)
+	if t.Year() == cy && t.Month() == cm && t.Day() == cd &&
+		t.Hour() == hour && t.Minute() == min && t.Second() == sec {
+		return t
 	}
-	return t
+	_, offBefore := t.Add(-24 * time.Hour).Zone()
+	return time.Date(cy, cm, cd, hour, min, sec, nsec, time.UTC).
+		Add(-time.Duration(offBefore) * time.Second).
+		In(loc)
+}
+
+func midnightIn(year int, month time.Month, day int, loc *time.Location) time.Time {
+	return wallTimeIn(year, month, day, 0, 0, 0, 0, loc)
 }
 
 func dateIn(year int, month time.Month, day int, tz string) (time.Time, error) {
