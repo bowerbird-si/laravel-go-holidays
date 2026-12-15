@@ -178,6 +178,30 @@ func TestAuditWorkingDayDSTAndDateLineGaps(t *testing.T) {
 	if got := nextApia.Format("2006-01-02 15:04:05 -07:00"); got != "2012-01-02 00:00:00 +14:00" {
 		t.Errorf("NextWorkingDay Pacific/Apia 2011-12-29 = %s, want 2012-01-02 00:00:00 +14:00", got)
 	}
+
+	// Stepping backward across Pacific/Apia skipped day (2011-12-30) must terminate
+	// cleanly at 2011-12-29 rather than looping indefinitely.
+	prevApia, err := holidays.PrevWorkingDay("Belgium", time.Date(2011, time.December, 31, 0, 0, 0, 0, apia), 1)
+	if err != nil {
+		t.Fatalf("PrevWorkingDay Pacific/Apia 2011-12-31: %v", err)
+	}
+	if got := prevApia.Format("2006-01-02 15:04:05 -07:00"); got != "2011-12-29 00:00:00 -10:00" {
+		t.Errorf("PrevWorkingDay Pacific/Apia 2011-12-31 = %s, want 2011-12-29 00:00:00 -10:00", got)
+	}
+
+	// Stepping forward into Asia/Tehran fall-back overlap (2022-09-21 23:30) selects
+	// the earlier offset (+04:30), matching PHP's DateTimeImmutable::add(P1D).
+	tehran, err := time.LoadLocation("Asia/Tehran")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextTehran, err := holidays.NextWorkingDay("Iran", time.Date(2022, time.September, 20, 23, 30, 0, 0, tehran), 1)
+	if err != nil {
+		t.Fatalf("NextWorkingDay Asia/Tehran 2022-09-20 23:30: %v", err)
+	}
+	if got := nextTehran.Format("2006-01-02 15:04:05 -07:00"); got != "2022-09-21 23:30:00 +04:30" {
+		t.Errorf("NextWorkingDay Asia/Tehran 2022-09-20 23:30 = %s, want 2022-09-21 23:30:00 +04:30", got)
+	}
 }
 
 func TestAuditConcurrentReadsAndReadOnlyGlobalTranslations(t *testing.T) {
@@ -231,17 +255,33 @@ func TestAuditConcurrentReadsAndReadOnlyGlobalTranslations(t *testing.T) {
 }
 
 func TestAuditHolidayJSONParity(t *testing.T) {
-	fixed := time.FixedZone("", 2*3600)
-	h, err := holidays.NewHoliday("x", nil, time.Date(2026, time.January, 1, 12, 0, 0, 0, fixed))
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name string
+		loc  *time.Location
+		want string
+	}{
+		{
+			name: "unnamed positive offset",
+			loc:  time.FixedZone("", 2*3600),
+			want: `{"shortName":"x","translations":[],"date":"2026-01-01 00:00:00.000000","timezone_type":1,"timezone":"+02:00"}`,
+		},
+		{
+			name: "named FixedZone negative offset",
+			loc:  time.FixedZone("FixedZone", -12600),
+			want: `{"shortName":"x","translations":[],"date":"2026-01-01 00:00:00.000000","timezone_type":1,"timezone":"-03:30"}`,
+		},
 	}
-	raw, err := json.Marshal(h)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"shortName":"x","translations":[],"date":"2026-01-01 00:00:00.000000","timezone_type":1,"timezone":"+02:00"}`
-	if string(raw) != want {
-		t.Errorf("MarshalJSON:\n got: %s\nwant: %s", string(raw), want)
+	for _, tc := range cases {
+		h, err := holidays.NewHoliday("x", nil, time.Date(2026, time.January, 1, 12, 0, 0, 0, tc.loc))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		raw, err := json.Marshal(h)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if string(raw) != tc.want {
+			t.Errorf("%s MarshalJSON:\n got: %s\nwant: %s", tc.name, string(raw), tc.want)
+		}
 	}
 }

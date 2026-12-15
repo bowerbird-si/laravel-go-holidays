@@ -419,29 +419,25 @@ func formatPHPTimezone(d time.Time) (int, string) {
 	}
 	name := loc.String()
 	// Named IANA zones (e.g. "Europe/Brussels", "UTC") use timezone_type 3.
-	// Fixed numeric offsets (empty name, "FixedZone", or ±HH:MM) use timezone_type 1.
-	if name == "" || isFixedOffsetName(name) {
-		_, off := d.Zone()
-		sign := "+"
-		if off < 0 {
-			sign = "-"
-			off = -off
+	// Fixed numeric offsets (empty name, "FixedZone", or custom time.FixedZone
+	// labels that are not IANA timezone names) use timezone_type 1.
+	if name == "UTC" {
+		return 3, "UTC"
+	}
+	if name != "" && name != "Local" {
+		if _, err := loadLocation(name); err == nil {
+			return 3, name
 		}
-		hours := off / 3600
-		mins := (off % 3600) / 60
-		return 1, fmt.Sprintf("%s%02d:%02d", sign, hours, mins)
 	}
-	return 3, name
-}
-
-func isFixedOffsetName(name string) bool {
-	if len(name) < 2 {
-		return false
+	_, off := d.Zone()
+	sign := "+"
+	if off < 0 {
+		sign = "-"
+		off = -off
 	}
-	if name[0] == '+' || name[0] == '-' {
-		return true
-	}
-	return strings.HasPrefix(name, "UTC+") || strings.HasPrefix(name, "UTC-")
+	hours := off / 3600
+	mins := (off % 3600) / 60
+	return 1, fmt.Sprintf("%s%02d:%02d", sign, hours, mins)
 }
 
 // MarshalJSON encodes the holiday to JSON using the same field structure as

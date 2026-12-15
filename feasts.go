@@ -47,6 +47,22 @@ func wallTimeIn(year int, month time.Month, day, hour, min, sec, nsec int, loc *
 	t := time.Date(cy, cm, cd, hour, min, sec, nsec, loc)
 	if t.Year() == cy && t.Month() == cm && t.Day() == cd &&
 		t.Hour() == hour && t.Minute() == min && t.Second() == sec {
+		// On a fall-back overlap (for example Asia/Tehran 2022-09-21 23:30),
+		// Go's time.Date selects the later offset while PHP selects the earlier
+		// occurrence. Check whether the pre-transition offset yields the exact
+		// same wall time at an earlier instant.
+		_, offT := t.Zone()
+		_, offPrev := t.Add(-24 * time.Hour).Zone()
+		if offPrev > offT {
+			earlier := time.Date(cy, cm, cd, hour, min, sec, nsec, time.UTC).
+				Add(-time.Duration(offPrev) * time.Second).
+				In(loc)
+			if earlier.Before(t) &&
+				earlier.Year() == cy && earlier.Month() == cm && earlier.Day() == cd &&
+				earlier.Hour() == hour && earlier.Minute() == min && earlier.Second() == sec {
+				return earlier
+			}
+		}
 		return t
 	}
 	_, offBefore := t.Add(-24 * time.Hour).Zone()

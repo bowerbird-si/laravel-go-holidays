@@ -328,11 +328,23 @@ func stepWorkingDays(provider string, startDate time.Time, workingDays int, step
 	remaining := workingDays
 
 	for remaining > 0 {
-		date = wallTimeIn(
-			date.Year(), date.Month(), date.Day()+step,
-			date.Hour(), date.Minute(), date.Second(), date.Nanosecond(),
-			date.Location(),
-		)
+		prev := date
+		delta := step
+		for {
+			next := wallTimeIn(
+				prev.Year(), prev.Month(), prev.Day()+delta,
+				prev.Hour(), prev.Minute(), prev.Second(), prev.Nanosecond(),
+				prev.Location(),
+			)
+			// Guard against skipped calendar days (such as Pacific/Apia 2011-12-30
+			// when stepping backward from 2011-12-31) where forward-normalizing
+			// the skipped day would otherwise return prev and loop forever.
+			if (step > 0 && next.After(prev)) || (step < 0 && next.Before(prev)) {
+				date = next
+				break
+			}
+			delta += step
+		}
 		if p == nil || p.Year() != date.Year() {
 			var err error
 			p, err = Create(provider, date.Year(), opts...)
