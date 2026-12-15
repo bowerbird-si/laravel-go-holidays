@@ -1,0 +1,71 @@
+tagline = "Go port of azuyalabs/yasumi: public holiday calculation, filters, working-day navigation and translations."
+lead = "Calculates public holidays for all 159 country and sub-region providers (plus Czechia), filters by type or date range, steps across working days and country-specific weekends, and ships 97 embedded translation tables across 745 locales. Stdlib-only core plus a Laravel for Go adapter. Verified against 268 PHP fixtures."
+install = "go get github.com/bowerbird-si/laravel-go-holidays"
+
+[[feature]]
+title = "160 country and sub-region providers"
+text = "Covers all 159 ISO 3166-2 providers across 51 countries plus the Czechia alias, including Belgian, German, Swiss, Spanish, Austrian, Canadian, Australian, UK, US, Japanese, and South Korean calendars."
+
+[[feature]]
+title = "Movable feasts and substitute days"
+text = "Computes Western and Orthodox Easter across years 1000 to 9999, Japanese equinoxes, South Korean KASI lunar dates, New Zealand Matariki, and country-specific substitute holiday rules."
+
+[[feature]]
+title = "Chainable filters and working days"
+text = "Filter by Official, Bank, Observed, Seasonal, Other, Between, or On, and step forward or backward with NextWorkingDay and PrevWorkingDay across weekends, holidays, leap years, and year boundaries."
+
+[[feature]]
+title = "745 locales and bundled translations"
+text = "Embeds all 97 upstream translation tables with PHP-exact parent-locale expansion and SubstituteHoliday fallback rules, with zero runtime file I/O."
+
+[[feature]]
+title = "Stdlib-only core package"
+text = "Import github.com/bowerbird-si/laravel-go-holidays in any Go service, worker, or CLI with zero third-party dependencies."
+
+[[feature]]
+title = "Laravel for Go adapter"
+text = "Register laravelholidays.New() for default country and locale config, request-context service helpers, the WorkingDay() validation rule, and seven html/template view helpers."
+
+[[example]]
+title = "Calculate Belgian holidays and next working day"
+text = "Create a provider by name or ISO 3166-2 code with a display locale and step past a holiday."
+lang = "go"
+code = '''
+be, err := holidays.Create("Belgium", 2026, holidays.WithLocale("nl_BE"))
+if err != nil {
+	return err
+}
+fmt.Println(be.Count(), be.Holiday("nationalDay").String(), be.Holiday("nationalDay").DisplayName())
+
+next, err := holidays.NextWorkingDay("Belgium", time.Date(2026, time.July, 20, 0, 0, 0, 0, time.UTC), 1)
+if err != nil {
+	return err
+}
+fmt.Println(next.Format("2006-01-02"))
+'''
+
+[[example]]
+title = "Validate working days in a Laravel for Go form"
+text = "Attach laravelholidays.WorkingDay() to reject weekends and public holidays with HTTP 422."
+lang = "go"
+code = '''
+type deliveryForm struct {
+	ShipDate string `json:"ship_date"`
+}
+
+func (f *deliveryForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ShipDate, rule.Required, laravelholidays.WorkingDay()),
+	)
+}
+'''
+
+[[example]]
+title = "Render holiday helpers in html/template"
+text = "Use the view functions installed by laravelholidays.New() or laravelholidays.FuncMap(svc)."
+lang = "html"
+code = '''
+{{if is_holiday "2026-07-21"}}
+  Closed for {{holiday_name "2026-07-21"}}. Next working day: {{(next_working_day "2026-07-21").Format "2006-01-02"}}.
+{{end}}
+'''

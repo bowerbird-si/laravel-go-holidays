@@ -62,11 +62,24 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+All 82 upstream `azuyalabs/yasumi` 2.13.0 abilities have `covered` parity against the PHP fixture suite (0 diverged rows). Go idioms differ in shape:
+
+- Errors are returned as values (`error` with `errors.Is` sentinels such as `ErrProviderNotFound` and `ErrInvalidYear`) instead of thrown exceptions.
+- `Create` requires an explicit year (`1000..9999`); use `CreateForCurrentYear` for PHP's `$year = null` default.
+- Bundled translations are compiled into Go tables (`translations_gen.go`) with zero runtime file I/O.
+- The optional `laravelholidays` subpackage adds Laravel for Go configuration, service helpers, the `WorkingDay()` validation rule, and `html/template` view helpers.
+
+See [Migrating from PHP](docs/migrating-from-php.md) for the full call and error mapping.
 
 ## Installation and configuration
 
-See the [guide](https://github.com/bowerbird-si/laravel-go-holidays/blob/main/docs/index.md).
+Install the module:
+
+```sh
+go get github.com/bowerbird-si/laravel-go-holidays
+```
+
+Use `github.com/bowerbird-si/laravel-go-holidays` directly for the stdlib-only core, or register `github.com/bowerbird-si/laravel-go-holidays/laravelholidays` in `laravel.Options.Packages` for default country/locale config (`HOLIDAYS_COUNTRY`, `HOLIDAYS_LOCALE`), `WorkingDay()` validation, and template helpers. See the [guide](docs/index.md) and [Laravel adapter docs](docs/laravel-adapter.md).
 
 ## Compatibility
 
