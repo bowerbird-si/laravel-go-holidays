@@ -5,37 +5,924 @@ schema = 1
 [upstream]
 package = "azuyalabs/yasumi"
 version = "2.13.0"
-commit = "d2fa2136388e068b9501fb0a55ffcb11293af468"     # the full commit SHA of that release
+commit = "d2fa2136388e068b9501fb0a55ffcb11293af468"
 license = "MIT"
 url = "https://github.com/azuyalabs/yasumi"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"azuyalabs/yasumi" = "2.13.0"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
 [fixtures]
-count = 0
-source = "self"
+# The fixtures come from their owner, the Rust port of azuyalabs/yasumi.
+# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+count = 268
+source = "github.com/bowerbird-si/laravel-rust-holidays@3a7f47dc7739358d4c8f22a795b2f6458b534761:conformance/fixtures"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of azuyalabs/yasumi"
-status = "planned"
+id = "factory.create"
+upstream = "Yasumi::create($class, $year = null, $locale = 'en_US')"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceFactory",
+  "testdata/conformance/factory.json#factory-create-belgium-2026",
+  "testdata/conformance/factory.json#factory-create-slash-subregion",
+  "testdata/conformance/factory.json#factory-create-backslash-subregion",
+  "testdata/conformance/factory.json#factory-create-czechia-alias",
+]
+
+[[ability]]
+id = "factory.create_by_iso3166_2"
+upstream = "Yasumi::createByISO3166_2($isoCode, $year = null, $locale = 'en_US')"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFactory",
+  "testdata/conformance/factory.json#factory-create-iso-be",
+  "testdata/conformance/factory.json#factory-create-iso-au-tas-nw-ch",
+  "testdata/conformance/factory.json#factory-create-iso-us-nyse",
+]
+
+[[ability]]
+id = "factory.get_providers"
+upstream = "Yasumi::getProviders() (all 159 ISO 3166-2 provider mappings)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFactory",
+  "testdata/conformance/factory.json#factory-providers-map",
+]
+
+[[ability]]
+id = "factory.get_available_locales"
+upstream = "Yasumi::getAvailableLocales() (all 745 supported locales)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFactory",
+  "testdata/conformance/factory.json#factory-available-locales",
+]
+
+[[ability]]
+id = "factory.year_bounds"
+upstream = "Yasumi::YEAR_LOWER_BOUND (1000) / YEAR_UPPER_BOUND (9999) and InvalidYearException"
+status = "covered"
+core = true
+tests = [
+  "audit_test.go::TestAuditAllProvidersAtYearBounds",
+  "testdata/conformance/factory.json#factory-year-bounds",
+  "testdata/conformance/factory.json#factory-create-lower-bound-1000",
+  "testdata/conformance/factory.json#factory-create-upper-bound-9999",
+  "testdata/conformance/factory.json#factory-err-year-too-low",
+  "testdata/conformance/factory.json#factory-err-year-too-high",
+]
+
+[[ability]]
+id = "factory.errors"
+upstream = "ProviderNotFoundException and UnknownLocaleException"
+status = "covered"
+core = true
+tests = [
+  "core_test.go::TestFactoryValidationAndYearBounds",
+  "testdata/conformance/factory.json#factory-err-unknown-provider",
+  "testdata/conformance/factory.json#factory-err-abstract-provider",
+  "testdata/conformance/factory.json#factory-err-unknown-iso",
+  "testdata/conformance/factory.json#factory-err-unknown-locale",
+]
+
+[[ability]]
+id = "factory.next_working_day"
+upstream = "Yasumi::nextWorkingDay($class, $startDate, $workingDays = 1)"
+status = "covered"
+core = true
+tests = [
+  "audit_test.go::TestAuditWorkingDayYearBoundOverflow",
+  "testdata/conformance/filters-and-methods.json#wd-be-next-new-year-2026",
+  "testdata/conformance/filters-and-methods.json#wd-us-year-cross-10",
+  "testdata/conformance/filters-and-methods.json#wd-jp-golden-week-2026",
+]
+
+[[ability]]
+id = "factory.prev_working_day"
+upstream = "Yasumi::prevWorkingDay($class, $startDate, $workingDays = 1)"
+status = "covered"
+core = true
+tests = [
+  "audit_test.go::TestAuditLeapYears",
+  "testdata/conformance/filters-and-methods.json#wd-be-prev-new-year-2026",
+  "testdata/conformance/filters-and-methods.json#wd-us-prev-substitute-july4-2026",
+  "testdata/conformance/filters-and-methods.json#wd-ir-prev-nowruz-2026",
+]
+
+[[ability]]
+id = "holiday.types"
+upstream = "Holiday::TYPE_OFFICIAL, TYPE_OBSERVANCE, TYPE_SEASON, TYPE_BANK, TYPE_OTHER"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-nl-2026",
+  "testdata/conformance/filters-and-methods.json#filter-gb-2026",
+]
+
+[[ability]]
+id = "holiday.properties"
+upstream = "Holiday::getKey(), getType(), __toString() (Y-m-d), blank-key validation"
+status = "covered"
+core = true
+tests = [
+  "core_test.go::TestHolidayAndSubstituteHoliday",
+  "testdata/conformance/factory.json#factory-err-holiday-blank-key",
+]
+
+[[ability]]
+id = "holiday.get_name"
+upstream = "Holiday::getName($locales) with locale parent expansion, fallback and MissingTranslationException"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTranslations",
+  "testdata/conformance/translations.json#translations-fallback-resolution",
+  "testdata/conformance/factory.json#factory-err-missing-translation",
+]
+
+[[ability]]
+id = "holiday.substitute"
+upstream = "SubstituteHoliday (substituteHoliday:<key>, getSubstitutedHoliday, same-date rejection, {0} observed)"
+status = "covered"
+core = true
+tests = [
+  "audit_test.go::TestAuditSubstituteDayRules",
+  "testdata/conformance/factory.json#factory-err-substitute-same-date",
+  "testdata/conformance/translations.json#translations-fallback-resolution",
+]
+
+[[ability]]
+id = "holiday.translations"
+upstream = "Translations (addTranslation, getTranslation, getTranslations, mergeGlobalTranslations, 97 global files)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTranslations",
+  "testdata/conformance/translations.json#translations-global-bundle",
+  "testdata/conformance/translations.json#tr-be-2026",
+  "testdata/conformance/translations.json#tr-kr-1986",
+]
+
+[[ability]]
+id = "provider.get_holidays"
+upstream = "getHolidays(), getHoliday($key), getHolidayNames(), getHolidayDates(), chronological sort"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-jp-2026",
+]
+
+[[ability]]
+id = "provider.count"
+upstream = "count() deduplicating SubstituteHoliday against its substituted holiday"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-us-2026",
+  "testdata/conformance/filters-and-methods.json#filter-kr-2026",
+]
+
+[[ability]]
+id = "provider.day_queries"
+upstream = "isHoliday($date), isWeekendDay($date) with WEEKEND_DATA, isWorkingDay($date)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#day-queries-belgium-2026",
+  "testdata/conformance/filters-and-methods.json#day-queries-iran-2026",
+  "testdata/conformance/filters-and-methods.json#day-queries-weekend-data-table",
+]
+
+[[ability]]
+id = "provider.when_and_weekday"
+upstream = "whenIs($key), whatWeekDayIs($key), HolidayNotFoundException and blank-key validation"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#methods-belgium-2026",
+  "testdata/conformance/factory.json#factory-err-when-is-missing",
+  "testdata/conformance/factory.json#factory-err-when-is-blank",
+]
+
+[[ability]]
+id = "provider.next_and_previous"
+upstream = "next($key), previous($key), getYear(), getSources()"
+status = "covered"
+core = true
+tests = [
+  "core_test.go::TestFiltersAndProviderMethods",
+  "testdata/conformance/filters-and-methods.json#methods-belgium-2026",
+]
+
+[[ability]]
+id = "provider.mutate"
+upstream = "addHoliday($holiday), removeHoliday($key)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#methods-mutate-belgium-2026",
+]
+
+[[ability]]
+id = "provider.between_and_on"
+upstream = "between($startDate, $endDate, $equals = true) and on($date)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026-empty-on",
+  "testdata/conformance/factory.json#factory-err-between-inverted",
+]
+
+[[ability]]
+id = "filter.official"
+upstream = "OfficialHolidaysFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-us-2026",
+]
+
+[[ability]]
+id = "filter.observed"
+upstream = "ObservedHolidaysFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-nl-2026",
+]
+
+[[ability]]
+id = "filter.seasonal"
+upstream = "SeasonalHolidaysFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "core_test.go::TestFiltersAndProviderMethods",
+  "testdata/conformance/filters-and-methods.json#filter-de-by-2026",
+]
+
+[[ability]]
+id = "filter.bank"
+upstream = "BankHolidaysFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-gb-2026",
+]
+
+[[ability]]
+id = "filter.other"
+upstream = "OtherHolidaysFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-nl-2026",
+  "testdata/conformance/filters-and-methods.json#filter-us-nyse-2026",
+]
+
+[[ability]]
+id = "filter.between"
+upstream = "BetweenFilter (inclusive and exclusive bounds) and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-jp-2026",
+]
+
+[[ability]]
+id = "filter.on"
+upstream = "OnFilter and count()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFiltersAndMethods",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026",
+  "testdata/conformance/filters-and-methods.json#filter-be-2026-empty-on",
+]
+
+[[ability]]
+id = "calendar.christian_easter"
+upstream = "ChristianHolidays::calculateEaster() (Gregorian & Julian <= 1752) and derived Western Christian feasts"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCalendar",
+  "testdata/conformance/calendar.json#calendar-western-easter-range",
+  "testdata/conformance/calendar.json#calendar-christian-helpers-2024",
+  "testdata/conformance/calendar.json#calendar-christian-helpers-2026",
+]
+
+[[ability]]
+id = "calendar.orthodox_easter"
+upstream = "ChristianHolidays::calculateOrthodoxEaster() (Meeus Julian + Gregorian century shift)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCalendar",
+  "testdata/conformance/calendar.json#calendar-orthodox-easter-range",
+]
+
+[[ability]]
+id = "calendar.common_holidays"
+upstream = "CommonHolidays fixed, weekday, and summerTime/winterTime DST transition helpers"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCalendar",
+  "testdata/conformance/calendar.json#calendar-common-helpers-2024",
+  "testdata/conformance/calendar.json#calendar-common-helpers-2026",
+  "testdata/conformance/calendar.json#dst-brussels-2026",
+  "testdata/conformance/calendar.json#dst-sydney-2026",
+]
+
+[[ability]]
+id = "calendar.equinox_and_lunar"
+upstream = "Japan equinox polynomial (1900-2150), SouthKorea KASI lunar table (1949-2050), NewZealand Matariki table (2022-2052)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCalendar",
+  "testdata/conformance/calendar.json#calendar-japan-equinox-1900-2150",
+  "testdata/conformance/calendar.json#calendar-south-korea-lunar-1949-2050",
+  "testdata/conformance/calendar.json#calendar-new-zealand-matariki-2020-2055",
+]
+
+[[ability]]
+id = "provider.andorra"
+upstream = "Yasumi\\Provider\\Andorra (AD)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Andorra",
+  "testdata/conformance/providers-grid.json#provider-grid-Andorra",
+]
+
+[[ability]]
+id = "provider.argentina"
+upstream = "Yasumi\\Provider\\Argentina (AR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Argentina",
+  "testdata/conformance/providers-grid.json#provider-grid-Argentina",
+]
+
+[[ability]]
+id = "provider.australia"
+upstream = "Yasumi\\Provider\\Australia and all 17 state/regional sub-providers (AU, AU-*)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Australia",
+  "testdata/conformance/providers-grid.json#provider-grid-Australia",
+  "testdata/conformance/providers-grid.json#provider-grid-Australia-AustralianCapitalTerritory",
+  "testdata/conformance/providers-grid.json#provider-grid-Australia-NewSouthWales",
+  "testdata/conformance/providers-grid.json#provider-grid-Australia-NorthernTerritory",
+  "testdata/conformance/providers-full-range.json#provider-full-Australia-1900-2100",
+]
+
+[[ability]]
+id = "provider.austria"
+upstream = "Yasumi\\Provider\\Austria and all 9 state sub-providers (AT, AT-1..AT-9)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Austria",
+  "testdata/conformance/providers-grid.json#provider-grid-Austria",
+  "testdata/conformance/providers-grid.json#provider-grid-Austria-Burgenland",
+  "testdata/conformance/providers-grid.json#provider-grid-Austria-Carinthia",
+  "testdata/conformance/providers-grid.json#provider-grid-Austria-LowerAustria",
+]
+
+[[ability]]
+id = "provider.belgium"
+upstream = "Yasumi\\Provider\\Belgium (BE)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Belgium",
+  "testdata/conformance/providers-grid.json#provider-grid-Belgium",
+  "testdata/conformance/providers-full-range.json#provider-full-Belgium-1900-2100",
+  "core_test.go::TestBelgiumExact",
+  "testdata/conformance/translations.json#tr-be-2026",
+]
+
+[[ability]]
+id = "provider.bosnia"
+upstream = "Yasumi\\Provider\\Bosnia (BA)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Bosnia",
+  "testdata/conformance/providers-grid.json#provider-grid-Bosnia",
+]
+
+[[ability]]
+id = "provider.brazil"
+upstream = "Yasumi\\Provider\\Brazil (BR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Brazil",
+  "testdata/conformance/providers-grid.json#provider-grid-Brazil",
+]
+
+[[ability]]
+id = "provider.bulgaria"
+upstream = "Yasumi\\Provider\\Bulgaria (BG)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Bulgaria",
+  "testdata/conformance/providers-grid.json#provider-grid-Bulgaria",
+]
+
+[[ability]]
+id = "provider.canada"
+upstream = "Yasumi\\Provider\\Canada and all 13 provincial/territorial sub-providers (CA, CA-*)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Canada",
+  "testdata/conformance/providers-grid.json#provider-grid-Canada",
+  "testdata/conformance/providers-grid.json#provider-grid-Canada-Alberta",
+  "testdata/conformance/providers-grid.json#provider-grid-Canada-BritishColumbia",
+  "testdata/conformance/providers-grid.json#provider-grid-Canada-Manitoba",
+  "testdata/conformance/providers-full-range.json#provider-full-Canada-1900-2100",
+]
+
+[[ability]]
+id = "provider.colombia"
+upstream = "Yasumi\\Provider\\Colombia (CO)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Colombia",
+  "testdata/conformance/providers-grid.json#provider-grid-Colombia",
+]
+
+[[ability]]
+id = "provider.croatia"
+upstream = "Yasumi\\Provider\\Croatia (HR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Croatia",
+  "testdata/conformance/providers-grid.json#provider-grid-Croatia",
+]
+
+[[ability]]
+id = "provider.czech_republic"
+upstream = "Yasumi\\Provider\\CzechRepublic and Czechia alias (CZ)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-CzechRepublic",
+  "testdata/conformance/providers-grid.json#provider-grid-CzechRepublic",
+  "testdata/conformance/providers-grid.json#provider-grid-Czechia",
+]
+
+[[ability]]
+id = "provider.denmark"
+upstream = "Yasumi\\Provider\\Denmark (DK)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Denmark",
+  "testdata/conformance/providers-grid.json#provider-grid-Denmark",
+]
+
+[[ability]]
+id = "provider.ecuador"
+upstream = "Yasumi\\Provider\\Ecuador (EC)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Ecuador",
+  "testdata/conformance/providers-grid.json#provider-grid-Ecuador",
+]
+
+[[ability]]
+id = "provider.estonia"
+upstream = "Yasumi\\Provider\\Estonia (EE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Estonia",
+  "testdata/conformance/providers-grid.json#provider-grid-Estonia",
+]
+
+[[ability]]
+id = "provider.finland"
+upstream = "Yasumi\\Provider\\Finland (FI)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Finland",
+  "testdata/conformance/providers-grid.json#provider-grid-Finland",
+]
+
+[[ability]]
+id = "provider.france"
+upstream = "Yasumi\\Provider\\France and 3 Alsace-Moselle sub-providers (FR, FR-57, FR-67, FR-68)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-France",
+  "testdata/conformance/providers-grid.json#provider-grid-France",
+  "testdata/conformance/providers-grid.json#provider-grid-France-BasRhin",
+  "testdata/conformance/providers-grid.json#provider-grid-France-HautRhin",
+  "testdata/conformance/providers-grid.json#provider-grid-France-Moselle",
+  "testdata/conformance/providers-full-range.json#provider-full-France-1900-2100",
+]
+
+[[ability]]
+id = "provider.georgia"
+upstream = "Yasumi\\Provider\\Georgia (GE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Georgia",
+  "testdata/conformance/providers-grid.json#provider-grid-Georgia",
+]
+
+[[ability]]
+id = "provider.germany"
+upstream = "Yasumi\\Provider\\Germany and all 16 state sub-providers (DE, DE-*)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Germany",
+  "testdata/conformance/providers-grid.json#provider-grid-Germany",
+  "testdata/conformance/providers-grid.json#provider-grid-Germany-BadenWurttemberg",
+  "testdata/conformance/providers-grid.json#provider-grid-Germany-Bavaria",
+  "testdata/conformance/providers-grid.json#provider-grid-Germany-Berlin",
+  "testdata/conformance/providers-full-range.json#provider-full-Germany-1900-2100",
+]
+
+[[ability]]
+id = "provider.greece"
+upstream = "Yasumi\\Provider\\Greece (GR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Greece",
+  "testdata/conformance/providers-grid.json#provider-grid-Greece",
+  "testdata/conformance/providers-full-range.json#provider-full-Greece-1900-2100",
+]
+
+[[ability]]
+id = "provider.hungary"
+upstream = "Yasumi\\Provider\\Hungary (HU)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Hungary",
+  "testdata/conformance/providers-grid.json#provider-grid-Hungary",
+]
+
+[[ability]]
+id = "provider.iran"
+upstream = "Yasumi\\Provider\\Iran (IR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Iran",
+  "testdata/conformance/providers-grid.json#provider-grid-Iran",
+  "testdata/conformance/providers-full-range.json#provider-full-Iran-1900-2100",
+]
+
+[[ability]]
+id = "provider.ireland"
+upstream = "Yasumi\\Provider\\Ireland (IE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Ireland",
+  "testdata/conformance/providers-grid.json#provider-grid-Ireland",
+  "testdata/conformance/providers-full-range.json#provider-full-Ireland-1900-2100",
+]
+
+[[ability]]
+id = "provider.italy"
+upstream = "Yasumi\\Provider\\Italy (IT)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Italy",
+  "testdata/conformance/providers-grid.json#provider-grid-Italy",
+]
+
+[[ability]]
+id = "provider.japan"
+upstream = "Yasumi\\Provider\\Japan (JP)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Japan",
+  "testdata/conformance/providers-grid.json#provider-grid-Japan",
+  "testdata/conformance/providers-full-range.json#provider-full-Japan-1900-2100",
+]
+
+[[ability]]
+id = "provider.kenya"
+upstream = "Yasumi\\Provider\\Kenya (KE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Kenya",
+  "testdata/conformance/providers-grid.json#provider-grid-Kenya",
+]
+
+[[ability]]
+id = "provider.latvia"
+upstream = "Yasumi\\Provider\\Latvia (LV)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Latvia",
+  "testdata/conformance/providers-grid.json#provider-grid-Latvia",
+]
+
+[[ability]]
+id = "provider.lithuania"
+upstream = "Yasumi\\Provider\\Lithuania (LT)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Lithuania",
+  "testdata/conformance/providers-grid.json#provider-grid-Lithuania",
+]
+
+[[ability]]
+id = "provider.luxembourg"
+upstream = "Yasumi\\Provider\\Luxembourg (LU)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Luxembourg",
+  "testdata/conformance/providers-grid.json#provider-grid-Luxembourg",
+]
+
+[[ability]]
+id = "provider.mexico"
+upstream = "Yasumi\\Provider\\Mexico (MX)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Mexico",
+  "testdata/conformance/providers-grid.json#provider-grid-Mexico",
+]
+
+[[ability]]
+id = "provider.netherlands"
+upstream = "Yasumi\\Provider\\Netherlands (NL)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Netherlands",
+  "testdata/conformance/providers-grid.json#provider-grid-Netherlands",
+  "testdata/conformance/providers-full-range.json#provider-full-Netherlands-1900-2100",
+]
+
+[[ability]]
+id = "provider.new_zealand"
+upstream = "Yasumi\\Provider\\NewZealand (NZ)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-NewZealand",
+  "testdata/conformance/providers-grid.json#provider-grid-NewZealand",
+  "testdata/conformance/providers-full-range.json#provider-full-NewZealand-1900-2100",
+]
+
+[[ability]]
+id = "provider.norway"
+upstream = "Yasumi\\Provider\\Norway (NO)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Norway",
+  "testdata/conformance/providers-grid.json#provider-grid-Norway",
+]
+
+[[ability]]
+id = "provider.poland"
+upstream = "Yasumi\\Provider\\Poland (PL)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Poland",
+  "testdata/conformance/providers-grid.json#provider-grid-Poland",
+]
+
+[[ability]]
+id = "provider.portugal"
+upstream = "Yasumi\\Provider\\Portugal (PT)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Portugal",
+  "testdata/conformance/providers-grid.json#provider-grid-Portugal",
+]
+
+[[ability]]
+id = "provider.romania"
+upstream = "Yasumi\\Provider\\Romania (RO)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Romania",
+  "testdata/conformance/providers-grid.json#provider-grid-Romania",
+]
+
+[[ability]]
+id = "provider.russia"
+upstream = "Yasumi\\Provider\\Russia (RU)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Russia",
+  "testdata/conformance/providers-grid.json#provider-grid-Russia",
+]
+
+[[ability]]
+id = "provider.san_marino"
+upstream = "Yasumi\\Provider\\SanMarino (SM)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-SanMarino",
+  "testdata/conformance/providers-grid.json#provider-grid-SanMarino",
+]
+
+[[ability]]
+id = "provider.slovakia"
+upstream = "Yasumi\\Provider\\Slovakia (SK)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Slovakia",
+  "testdata/conformance/providers-grid.json#provider-grid-Slovakia",
+]
+
+[[ability]]
+id = "provider.slovenia"
+upstream = "Yasumi\\Provider\\Slovenia (SI)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Slovenia",
+  "testdata/conformance/providers-grid.json#provider-grid-Slovenia",
+]
+
+[[ability]]
+id = "provider.south_africa"
+upstream = "Yasumi\\Provider\\SouthAfrica (ZA)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-SouthAfrica",
+  "testdata/conformance/providers-grid.json#provider-grid-SouthAfrica",
+]
+
+[[ability]]
+id = "provider.south_korea"
+upstream = "Yasumi\\Provider\\SouthKorea (KR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-SouthKorea",
+  "testdata/conformance/providers-grid.json#provider-grid-SouthKorea",
+  "testdata/conformance/providers-full-range.json#provider-full-SouthKorea-1900-2100",
+]
+
+[[ability]]
+id = "provider.spain"
+upstream = "Yasumi\\Provider\\Spain and all 19 autonomous community sub-providers (ES, ES-*)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Spain",
+  "testdata/conformance/providers-grid.json#provider-grid-Spain",
+  "testdata/conformance/providers-grid.json#provider-grid-Spain-Andalusia",
+  "testdata/conformance/providers-grid.json#provider-grid-Spain-Aragon",
+  "testdata/conformance/providers-grid.json#provider-grid-Spain-Asturias",
+  "testdata/conformance/providers-full-range.json#provider-full-Spain-1900-2100",
+]
+
+[[ability]]
+id = "provider.sweden"
+upstream = "Yasumi\\Provider\\Sweden (SE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Sweden",
+  "testdata/conformance/providers-grid.json#provider-grid-Sweden",
+]
+
+[[ability]]
+id = "provider.switzerland"
+upstream = "Yasumi\\Provider\\Switzerland and all 26 canton sub-providers (CH, CH-*)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Switzerland",
+  "testdata/conformance/providers-grid.json#provider-grid-Switzerland",
+  "testdata/conformance/providers-grid.json#provider-grid-Switzerland-Aargau",
+  "testdata/conformance/providers-grid.json#provider-grid-Switzerland-AppenzellAusserrhoden",
+  "testdata/conformance/providers-grid.json#provider-grid-Switzerland-AppenzellInnerrhoden",
+  "testdata/conformance/providers-full-range.json#provider-full-Switzerland-1900-2100",
+]
+
+[[ability]]
+id = "provider.turkey"
+upstream = "Yasumi\\Provider\\Turkey (TR)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Turkey",
+  "testdata/conformance/providers-grid.json#provider-grid-Turkey",
+]
+
+[[ability]]
+id = "provider.ukraine"
+upstream = "Yasumi\\Provider\\Ukraine (UA)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Ukraine",
+  "testdata/conformance/providers-grid.json#provider-grid-Ukraine",
+  "testdata/conformance/providers-full-range.json#provider-full-Ukraine-1900-2100",
+]
+
+[[ability]]
+id = "provider.united_kingdom"
+upstream = "Yasumi\\Provider\\UnitedKingdom and 4 constituent nations (GB, GB-ENG, GB-NIR, GB-SCT, GB-WLS)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-UnitedKingdom",
+  "testdata/conformance/providers-grid.json#provider-grid-UnitedKingdom",
+  "testdata/conformance/providers-grid.json#provider-grid-UnitedKingdom-England",
+  "testdata/conformance/providers-grid.json#provider-grid-UnitedKingdom-NorthernIreland",
+  "testdata/conformance/providers-grid.json#provider-grid-UnitedKingdom-Scotland",
+  "testdata/conformance/providers-full-range.json#provider-full-UnitedKingdom-1900-2100",
+]
+
+[[ability]]
+id = "provider.usa"
+upstream = "Yasumi\\Provider\\USA and USA/NYSE (US, US-NYSE)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-USA",
+  "testdata/conformance/providers-grid.json#provider-grid-USA",
+  "testdata/conformance/providers-grid.json#provider-grid-USA-NYSE",
+  "testdata/conformance/providers-full-range.json#provider-full-USA-1900-2100",
+]
+
+[[ability]]
+id = "provider.uzbekistan"
+upstream = "Yasumi\\Provider\\Uzbekistan (UZ)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Uzbekistan",
+  "testdata/conformance/providers-grid.json#provider-grid-Uzbekistan",
+]
+
+[[ability]]
+id = "provider.venezuela"
+upstream = "Yasumi\\Provider\\Venezuela (VE)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceProvidersGrid/provider-grid-Venezuela",
+  "testdata/conformance/providers-grid.json#provider-grid-Venezuela",
+]
