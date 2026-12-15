@@ -6,6 +6,14 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+Requires Go 1.27 or newer; the optional `laravelholidays` adapter requires `go.laravel.com` `v0.3.0`.
+
 ### Added
 
-- The package scaffold.
+- Framework-free Go core port of `azuyalabs/yasumi` 2.13.0 covering all 159 ISO 3166-2 country and sub-region providers plus the `Czechia` alias (160 providers across 51 countries).
+- `Holiday`, `SubstituteHoliday`, `Translations`, 97 embedded translation tables across 745 locales, movable-feast and DST helpers, chainable and standalone filters (`Official`, `Bank`, `Observed`, `Seasonal`, `Other`, `Between`, `On`), and working-day navigation (`NextWorkingDay`, `PrevWorkingDay`).
+- Full parity suite verified against 268 PHP-generated conformance fixtures (`82/82` abilities covered).
+- Laravel for Go adapter (`laravelholidays`) with default country/locale configuration, `Service` and context helpers, `WorkingDay()` validation rule, and seven `html/template` view helpers.
+- User documentation in `docs/`, cookbook recipes, PHP migration guide, and troubleshooting reference.
