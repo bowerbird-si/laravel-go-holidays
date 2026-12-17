@@ -5,7 +5,7 @@ Install laravel-go-holidays in a Go 1.27 or newer project, calculate Belgian pub
 ## Prerequisites
 
 - Go 1.27 or newer.
-- Optional: Laravel for Go (`go.laravel.com v0.3.0`) if you use the `laravelholidays` adapter package. The root `holidays` package uses only the Go standard library.
+- Optional: Laravel for Go (`go.laravel.com v0.4.0`) if you use the `laravelholidays` adapter package. The root `holidays` package uses only the Go standard library.
 
 ## Install
 
