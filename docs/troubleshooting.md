@@ -41,5 +41,5 @@ Symptom, cause, and fix reference for year bounds, locale lookups, substitute ho
 ## 32-bit (`GOARCH=386`) build with the Laravel adapter
 
 - **Symptom:** Building `./laravelholidays/...` on 32-bit `GOARCH=386` fails inside `go.laravel.com/pagination`.
-- **Cause:** `go.laravel.com v0.3.0`'s pagination package uses constants that overflow 32-bit `int`.
+- **Cause:** `go.laravel.com v0.7.0`'s pagination package uses constants that overflow 32-bit `int`.
 - **Fix:** The framework-free root package `github.com/bowerbird-si/laravel-go-holidays` builds and passes tests on 32-bit architectures; `kit.toml` excludes `./laravelholidays/...` from `test-386`.
